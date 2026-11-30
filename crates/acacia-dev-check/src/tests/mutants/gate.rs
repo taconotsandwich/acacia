@@ -24,6 +24,72 @@ fn plan_gate_distinguishes_in_left_out_and_missing_breadth_steps() {
     assert_eq!(gate().package("absent"), PackageGate::Missing);
 }
 
+fn variant_gate() -> Gate {
+    Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "breadth.audio.device", "env": {}},
+                    {"id": "breadth.audio.full", "env": {}},
+                    {"id": "breadth.audio-io", "env": {}},
+                    {"id": "breadth.mixed.full", "env": {}},
+                    {"id": "breadth.helper", "env": {}}
+                ],
+                "left_out": [
+                    {"id": "breadth.mixed.apple", "missing_hosts": ["macos"]},
+                    {"id": "breadth.devices.android", "missing_hosts": ["android"]},
+                    {"id": "breadth.devices.apple", "missing_hosts": ["macos", "ios"]}
+                ]
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    )
+}
+
+#[test]
+fn variant_only_packages_are_in_through_their_variant_steps() {
+    let gate = variant_gate();
+    assert_eq!(gate.package("audio"), PackageGate::In);
+    assert_eq!(
+        gate.package_steps("audio", &[]),
+        ["breadth.audio.device", "breadth.audio.full"]
+    );
+}
+
+#[test]
+fn package_steps_never_take_a_longer_package_name() {
+    let gate = variant_gate();
+    assert_eq!(gate.package_steps("audio-io", &[]), ["breadth.audio-io"]);
+    assert_eq!(gate.package("aud"), PackageGate::Missing);
+    assert_eq!(gate.package_steps("aud", &[]), Vec::<String>::new());
+}
+
+#[test]
+fn partly_left_out_packages_run_their_host_steps() {
+    let gate = variant_gate();
+    assert_eq!(gate.package("mixed"), PackageGate::In);
+    assert_eq!(gate.package_steps("mixed", &[]), ["breadth.mixed.full"]);
+}
+
+#[test]
+fn wholly_left_out_variants_name_every_missing_host() {
+    assert_eq!(
+        variant_gate().package("devices"),
+        PackageGate::LeftOut(vec!["android".to_string(), "ios".to_string(), "macos".to_string()])
+    );
+}
+
+#[test]
+fn package_steps_add_each_test_package_once() {
+    let test_packages = ["helper".to_string(), "audio".to_string()];
+    assert_eq!(
+        variant_gate().package_steps("audio", &test_packages),
+        ["breadth.audio.device", "breadth.audio.full", "breadth.helper"]
+    );
+}
+
 #[test]
 fn environment_merge_keeps_fixture_values_and_refuses_conflicts() {
     let first = PlanStep {

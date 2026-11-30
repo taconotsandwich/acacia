@@ -89,8 +89,11 @@ just prove mutants sweep
 ### What a run does
 
 1. **Package gate.** One `just plan <host-tiers> --skip-tier <each cross
-   tier> --only breadth. --json`. A package is in when its
-   `breadth.<name>` step is planned on this host. Otherwise:
+   tier> --only breadth. --json`. A package's breadth steps are
+   `breadth.<name>` and its variant and explicit rows,
+   `breadth.<name>.<label>`; a package with variant rows has no plain
+   step. It is in when any of its breadth steps is planned on this host.
+   Otherwise:
    - `==> Not run on this host, left out: <name> (needs hosts: ...)`, or
    - `==> No breadth verifier step, left out: <name>`.
 
@@ -106,13 +109,13 @@ just prove mutants sweep
    `==> Not compiled on this host, left out: <path>`. A `#[cfg]` item
    inside a compiled file is still mutated.
 4. **Baseline**, `package` only. `just check <host-tiers> --skip-tier ...
-   --step breadth.<name> [--step breadth.<test package>]... --log-dir
-   <output>/baseline` runs the steps with their producers, timed. A red
-   baseline stops the run. cargo-mutants then gets those steps'
-   environment from the plan (not `CARGO_TARGET_DIR`), `--baseline skip`
-   and `--timeout` of five times the baseline, at least 120 s. The other
-   scopes use cargo-mutants' own baseline and `mutants.toml`'s timeout
-   (multiplier 5, at least 120 s).
+   --step <breadth step>... --log-dir <output>/baseline` runs every
+   breadth step of the package and of each test package planned on this
+   host, with their producers, timed. A red baseline stops the run.
+   cargo-mutants then gets those steps' environment from the plan (not
+   `CARGO_TARGET_DIR`), `--baseline skip` and `--timeout` of five times
+   the baseline, at least 120 s. The other scopes use cargo-mutants' own
+   baseline and `mutants.toml`'s timeout (multiplier 5, at least 120 s).
 
 `mutants.toml` never mutates generated bindings, bindgen, the derive and
 macro crates, the bench and dev tools, the LTC table, shaders, or `tests/`

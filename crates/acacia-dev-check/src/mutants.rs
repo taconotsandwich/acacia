@@ -194,7 +194,7 @@ fn run_package(root: &Path, options: &MutationOptions) -> Result<(), String> {
     for test_package in &options.test_package {
         gate.require_package(test_package)?;
     }
-    let step_ids = breadth_steps(package, &options.test_package);
+    let step_ids = gate.package_steps(package, &options.test_package);
     let environment = gate.selected_environment(root, &step_ids)?;
     let baseline = gate.baseline(root, &step_ids, &output.join("baseline"))?;
     let packages = [package.to_string()];
@@ -347,17 +347,6 @@ fn enforce_mutation_score(output: &Path) -> Result<(), String> {
         outcomes.caught, outcomes.missed, outcomes.unviable, outcomes.total_mutants
     );
     Ok(())
-}
-
-fn breadth_steps(package: &str, test_packages: &[String]) -> Vec<String> {
-    let mut steps = vec![format!("breadth.{package}")];
-    for test_package in test_packages {
-        let step = format!("breadth.{test_package}");
-        if !steps.contains(&step) {
-            steps.push(step);
-        }
-    }
-    steps
 }
 
 fn package_usage() -> String {
